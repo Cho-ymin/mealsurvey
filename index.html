@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>식수 조사</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Noto Sans KR', sans-serif; background: #f7f8fc; color: #333; max-width: 480px; margin: 0 auto; min-height: 100vh; }
+  header { background: #fff; padding: 16px 20px 14px; border-bottom: 1px solid #eee; position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; }
+  .header-left h1 { font-size: 18px; font-weight: 600; color: #2d2d2d; }
+  .header-left p { font-size: 12px; color: #aaa; margin-top: 2px; font-weight: 300; }
+  .admin-header-btn { font-size: 12px; font-weight: 500; color: #aaa; background: #f7f8fc; border: 1px solid #e5e5e5; border-radius: 20px; padding: 6px 12px; cursor: pointer; }
+  .admin-header-btn.active { background: #fff3f3; border-color: #f7a0a0; color: #e05454; }
+  .screen { display: none; padding: 16px; }
+  .screen.active { display: block; }
+  .summary-bar { background: #fff; margin: 0 16px 16px; border-radius: 16px; padding: 14px 18px; box-shadow: 0 1px 6px rgba(0,0,0,0.06); }
+  .sum-title { font-size: 11px; font-weight: 500; color: #aaa; margin-bottom: 10px; letter-spacing: 0.5px; text-transform: uppercase; }
+  .sum-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+  .sum-item { text-align: center; background: #f7f8fc; border-radius: 10px; padding: 8px 4px; }
+  .sum-item .day-label { font-size: 10px; color: #aaa; }
+  .sum-item .count { font-size: 18px; font-weight: 600; color: #4a6cf7; line-height: 1.4; }
+  .admin-banner { display: none; margin: 0 16px 12px; background: #fff3f3; border: 1px solid #f7c5c5; border-radius: 12px; padding: 10px 16px; font-size: 12px; color: #e05454; font-weight: 500; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .admin-banner.show { display: flex; }
+  .banner-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .banner-actions button { border: none; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer; color: #fff; font-family: 'Noto Sans KR'; }
+  .btn-stats { background: #4a6cf7; }
+  .btn-manage { background: #22b57a; }
+  .btn-days { background: #f59e0b; }
+  .btn-reset { background: #e05454; }
+  .card { background: #fff; margin-bottom: 10px; padding: 16px 18px; border-radius: 14px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+  .card-title { font-size: 15px; font-weight: 500; }
+  .day-row { background: #fff; margin-bottom: 10px; padding: 16px 18px; border-radius: 14px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+  .day-row.selected { background: #eef1ff; }
+  .toggle { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #ddd; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  .day-row.selected .toggle { background: #4a6cf7; border-color: #4a6cf7; color: #fff; }
+  .back-btn { font-size: 14px; color: #4a6cf7; margin-bottom: 16px; cursor: pointer; }
+  .confirm-btn { width: 100%; padding: 16px; background: #4a6cf7; color: #fff; border: none; border-radius: 14px; font-size: 16px; font-weight: 600; margin-top: 8px; font-family: 'Noto Sans KR'; cursor: pointer; }
+  .confirm-btn:disabled { background: #b0b8f8; cursor: not-allowed; }
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 100; align-items: center; justify-content: center; }
+  .modal-overlay.show { display: flex; }
+  .modal-box { background: #fff; border-radius: 20px; padding: 28px; width: 88%; max-width: 320px; text-align: center; }
+  .modal-box.wide { max-width: 440px; width: 94%; text-align: left; max-height: 82vh; overflow-y: auto; }
+  .pw-dots { display: flex; gap: 12px; justify-content: center; margin: 20px 0; }
+  .pw-dot { width: 14px; height: 14px; border-radius: 50%; background: #e5e5e5; }
+  .pw-dot.filled { background: #4a6cf7; }
+  .pw-keypad { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
+  .pw-key { padding: 15px; background: #f7f8fc; border: none; border-radius: 12px; font-size: 18px; cursor: pointer; font-family: 'Noto Sans KR'; }
+  .pw-error { color: #e05454; font-size: 13px; height: 18px; margin-bottom: 4px; }
+  .day-tabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 16px; padding-bottom: 2px; }
+  .day-tab { padding: 7px 14px; background: #f7f8fc; border: 1.5px solid #e5e5e5; border-radius: 20px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  .day-tab.on { background: #4a6cf7; color: #fff; border-color: #4a6cf7; }
+  .stats-panel { display: none; }
+  .stats-panel.on { display: block; }
+  .notice { border-radius: 12px; padding: 14px 16px; margin: 0 16px 12px; font-size: 13px; line-height: 1.65; display: none; }
+  .notice.show { display: block; }
+  .notice.err { background: #fff3f3; border: 1px solid #f7c5c5; color: #c0392b; }
+  .notice.warn { background: #fffbea; border: 1px solid #fcd34d; color: #92400e; }
+  .notice.ok { background: #ecfdf5; border: 1px solid #6ee7b7; color: #065f46; }
+  .notice code { display: block; background: rgba(0,0,0,0.06); padding: 8px; border-radius: 6px; font-size: 11px; margin-top: 8px; line-height: 1.8; font-family: monospace; }
+  .manage-section { margin-bottom: 18px; }
+  .manage-role-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: #eef1ff; border-radius: 10px; margin-bottom: 6px; }
+  .manage-role-title { font-size: 14px; font-weight: 600; color: #4a6cf7; }
+  .manage-role-actions { display: flex; gap: 6px; }
+  .icon-btn { background: none; border: 1px solid #ddd; border-radius: 8px; padding: 4px 8px; font-size: 12px; cursor: pointer; font-family: 'Noto Sans KR'; }
+  .icon-btn.danger { border-color: #f7a0a0; color: #e05454; }
+  .member-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid #f3f3f3; }
+  .add-member-row { padding: 8px 12px; }
+  .inline-input { display: flex; gap: 8px; }
+  .inline-input input { flex: 1; padding: 8px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; font-family: 'Noto Sans KR'; }
+  .inline-input button { padding: 8px 14px; background: #4a6cf7; color: #fff; border: none; border-radius: 8px; cursor: pointer; font-family: 'Noto Sans KR'; font-size: 14px; }
+  .add-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .add-row input { flex: 1; padding: 8px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; font-family: 'Noto Sans KR'; }
+  .add-row button { padding: 8px 14px; background: #4a6cf7; color: #fff; border: none; border-radius: 8px; font-size: 14px; cursor: pointer; font-family: 'Noto Sans KR'; white-space: nowrap; }
+  .modal-box h3 { font-size: 15px; font-weight: 600; margin-bottom: 12px; color: #333; }
+  .day-manage-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: #f7f8fc; border-radius: 10px; margin-bottom: 8px; }
+  .loading-msg { text-align: center; padding: 40px 16px; color: #aaa; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <h1>🍽 식수 조사</h1>
+    <p id="headerSub">데이터 불러오는 중...</p>
+  </div>
+  <button id="adminToggleBtn" class="admin-header-btn" onclick="onAdminBtnClick()">관리자</button>
+</header>
+
+<div style="height:16px;"></div>
+<div id="adminBanner" class="admin-banner">
+  <span>🔐 관리자 모드</span>
+  <div class="banner-actions">
+    <button class="btn-stats"  onclick="openStatsModal()">📊 통계</button>
+    <button class="btn-manage" onclick="openManageModal()">👥 명단</button>
+    <button class="btn-days"   onclick="openDaysModal()">📅 요일</button>
+    <button class="btn-reset"  onclick="openResetConfirm()">🔄 리셋</button>
+  </div>
+</div>
+
+<div id="noticeBox" class="notice"></div>
+<div id="summaryBox" class="summary-bar"><div style="color:#aaa;font-size:13px;text-align:center;padding:8px;">⏳ 불러오는 중...</div></div>
+
+<div id="s1" class="screen active"><div class="loading-msg">⏳ 데이터 불러오는 중...</div></div>
+<div id="s2" class="screen"></div>
+<div id="s3" class="screen"></div>
+
+<!-- 완료 모달 -->
+<div id="doneModal" class="modal-overlay">
+  <div class="modal-box">
+    <h2>🙏 감사합니다</h2>
+    <p style="margin:14px 0;font-size:15px;line-height:1.7;">오늘도 복된 하루 되세요 :)</p>
+    <button class="confirm-btn" onclick="closeModal()">확인</button>
+  </div>
+</div>
+
+<!-- 비밀번호 모달 -->
+<div id="pwModal" class="modal-overlay">
+  <div class="modal-box">
+    <h2>🔐 관리자 로그인</h2>
+    <div class="pw-dots">
+      <div class="pw-dot" id="dot0"></div><div class="pw-dot" id="dot1"></div>
+      <div class="pw-dot" id="dot2"></div><div class="pw-dot" id="dot3"></div>
+    </div>
+    <div class="pw-error" id="pwError"></div>
+    <div class="pw-keypad">
+      <button class="pw-key" onclick="pwPress('1')">1</button><button class="pw-key" onclick="pwPress('2')">2</button><button class="pw-key" onclick="pwPress('3')">3</button>
+      <button class="pw-key" onclick="pwPress('4')">4</button><button class="pw-key" onclick="pwPress('5')">5</button><button class="pw-key" onclick="pwPress('6')">6</button>
+      <button class="pw-key" onclick="pwPress('7')">7</button><button class="pw-key" onclick="pwPress('8')">8</button><button class="pw-key" onclick="pwPress('9')">9</button>
+      <button class="pw-key" onclick="pwClear()">C</button><button class="pw-key" onclick="pwPress('0')">0</button><button class="pw-key" onclick="pwDelete()">⌫</button>
+    </div>
+    <button class="confirm-btn" style="background:#888;margin-top:10px;" onclick="closePwModal()">취소</button>
+  </div>
+</div>
+
+<!-- 리셋 확인 -->
+<div id="resetModal" class="modal-overlay">
+  <div class="modal-box">
+    <h2>⚠️ 전체 리셋</h2>
+    <p style="margin:12px 0;">이번주 식수 체크 데이터가 모두 초기화됩니다.</p>
+    <button class="confirm-btn" style="background:#e05454" onclick="doReset()">초기화</button>
+    <button class="confirm-btn" style="background:#888;margin-top:6px;" onclick="closeResetModal()">취소</button>
+  </div>
+</div>
+
+<!-- 통계 -->
+<div id="statsModal" class="modal-overlay">
+  <div class="modal-box wide">
+    <h3>📊 요일별 통계</h3>
+    <div id="dayTabs" class="day-tabs"></div>
+    <div id="statsPanels"></div>
+    <button class="confirm-btn" onclick="closeStatsModal()">닫기</button>
+  </div>
+</div>
+
+<!-- 명단 관리 -->
+<div id="manageModal" class="modal-overlay">
+  <div class="modal-box wide">
+    <h3>👥 직분 · 명단 관리</h3>
+    <div id="manageContent"></div>
+    <button class="confirm-btn" onclick="closeManageModal()" style="margin-top:8px;">닫기</button>
+  </div>
+</div>
+
+<!-- 요일 관리 -->
+<div id="daysModal" class="modal-overlay">
+  <div class="modal-box wide">
+    <h3>📅 요일 관리</h3>
+    <div id="daysContent"></div>
+    <button class="confirm-btn" onclick="closeDaysModal()" style="margin-top:8px;">닫기</button>
+  </div>
+</div>
+
+<!-- 수정 모달 -->
+<div id="editModal" class="modal-overlay" style="z-index:200;">
+  <div class="modal-box">
+    <h3 id="editModalTitle" style="margin-bottom:14px;text-align:left;"></h3>
+    <div class="inline-input">
+      <input type="text" id="editInput" placeholder="새 값 입력">
+      <button onclick="confirmEdit()">저장</button>
+    </div>
+    <button class="confirm-btn" style="background:#888;margin-top:10px;" onclick="closeEditModal()">취소</button>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp }        from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+  import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyCKllNCrjosyQSbD6dusgSI8F9527xDW9o",
+    authDomain: "headcount-b2e0d.firebaseapp.com",
+    projectId: "headcount-b2e0d",
+    storageBucket: "headcount-b2e0d.firebasestorage.app",
+    messagingSenderId: "865891066130",
+    appId: "1:865891066130:web:06e90bcbba64e00f2c93cb"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db  = getFirestore(app);
+
+  // ── 상수 ──
+  const ADMIN_PW        = "2847";
+  const CFG_PATH        = ["mealConfig", "roles"];
+  const DATA_PATH       = ["mealData",   "weekly"];
+
+  const DEFAULT_DAYS = [
+    ["tue","화요일"],["wed","수요일"],["wedn","수요일(저녁)"],
+    ["thu","목요일"],["fri","금요일"],["sat","토요일"]
+  ];
+  const DEFAULT_ROLES = {
+    senior:"담임목사님", associate:"부목사님",
+    full:"전임목사&전도사님", semi:"준전임목사&전도사님", edu:"교육목사&전도사님"
+  };
+  const DEFAULT_ROLE_ORDER = ["senior","associate","full","semi","edu"];
+  const DEFAULT_NAMES = {
+    senior:["김형준"],
+    associate:["추성훈","이충훈","이규정","황동규","정은광","김영진","차 명","정현우","진흥재","한소영","박주온","임선묵"],
+    full:["홍순영","강범모","임하은","정혜빈","조영민","김영국","방성주","김주현","김찬휘","김도현","김현수","강하람"],
+    semi:["손경숙","최성현","임성산","우진실","양준철","송은경","문병진","우주영","이사무엘","최은총"],
+    edu:["좌애화","최하민","최하경","서지은","이현수","이태호","한은혜","황시내"]
+  };
+
+  // ── 상태 ──
+  let days = [], state = {}, roles = {}, roleOrder = [], names = {};
+  let curRole = "", curName = "", isAdmin = false, pwBuffer = "", activeTab = 0, editTarget = null;
+
+  // ── 알림 ──
+  function showNotice(type, html) {
+    const el = document.getElementById("noticeBox");
+    el.className = `notice ${type} show`;
+    el.innerHTML = html;
+  }
+  function hideNotice() { document.getElementById("noticeBox").classList.remove("show"); }
+
+  // ── 기본값 적용 ──
+  function applyDefaults() {
+    days      = JSON.parse(JSON.stringify(DEFAULT_DAYS));
+    roles     = JSON.parse(JSON.stringify(DEFAULT_ROLES));
+    roleOrder = [...DEFAULT_ROLE_ORDER];
+    names     = JSON.parse(JSON.stringify(DEFAULT_NAMES));
+  }
+
+  // ── state 누락 키 보충 (기존 true 값 절대 건드리지 않음) ──
+  function ensureState() {
+    roleOrder.forEach(r => {
+      (names[r] || []).forEach(n => {
+        if (!state[n] || typeof state[n] !== "object") state[n] = {};
+        days.forEach(d => {
+          if (state[n][d[0]] === undefined) state[n][d[0]] = false;
+        });
+      });
+    });
+  }
+
+  // ── Firestore 저장 ──
+  async function saveConfig() {
+    await setDoc(doc(db, ...CFG_PATH), { roles, roleOrder, names, days });
+  }
+
+  // state 저장 후 완료 모달
+  async function saveState() {
+    const saveBtn = document.querySelector("#s3 .confirm-btn");
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = "저장 중..."; }
+    try {
+      await setDoc(doc(db, ...DATA_PATH), state);
+      document.getElementById("doneModal").classList.add("show");
+      hideNotice();
+    } catch(e) {
+      console.error("[저장 실패]", e.code, e.message);
+      showNotice("err", `❌ 저장 실패: ${e.message || e.code}<br>Firebase 보안 규칙을 확인해주세요.`);
+    } finally {
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = "저장하기"; }
+    }
+  }
+
+  // state 저장 (내부용, 모달 없음)
+  async function saveStateSilent() {
+    try { await setDoc(doc(db, ...DATA_PATH), state); }
+    catch(e) { console.error("[silent 저장 실패]", e.code, e.message); }
+  }
+
+  // ── 데이터 로드 ──
+  async function loadFromServer() {
+    hideNotice();
+    document.getElementById("headerSub").textContent = "데이터 불러오는 중...";
+
+    // 1) 설정 로드
+    let cfgLoaded = false;
+    try {
+      const snap = await getDoc(doc(db, ...CFG_PATH));
+      if (snap.exists()) {
+        const d = snap.data();
+        days      = (Array.isArray(d.days) && d.days.length) ? d.days : JSON.parse(JSON.stringify(DEFAULT_DAYS));
+        roles     = (d.roles     && Object.keys(d.roles).length)     ? d.roles     : JSON.parse(JSON.stringify(DEFAULT_ROLES));
+        roleOrder = (Array.isArray(d.roleOrder) && d.roleOrder.length) ? d.roleOrder : [...DEFAULT_ROLE_ORDER];
+        names     = (d.names     && Object.keys(d.names).length)     ? d.names     : JSON.parse(JSON.stringify(DEFAULT_NAMES));
+        cfgLoaded = true;
+        console.log("[config 로드 성공]", { roles, roleOrder, days });
+      } else {
+        console.log("[config 문서 없음 → 기본값 사용 + 저장 시도]");
+        applyDefaults();
+        try { await saveConfig(); cfgLoaded = true; } catch(_) {}
+      }
+    } catch(e) {
+      console.warn("[config 로드 실패]", e.code, e.message);
+      applyDefaults();
+    }
+
+    // 2) 식수 데이터 로드
+    try {
+      const snap = await getDoc(doc(db, ...DATA_PATH));
+      if (snap.exists()) {
+        state = snap.data();
+        console.log("[state 로드 성공] 항목 수:", Object.keys(state).length);
+      } else {
+        console.log("[state 문서 없음 → 빈 state]");
+        state = {};
+      }
+    } catch(e) {
+      console.error("[state 로드 실패]", e.code, e.message);
+      state = {};
+      showNotice("err",
+        `❌ <b>데이터 로드 실패:</b> ${e.message || e.code}<br><br>` +
+        `Firebase 콘솔 → Firestore → <b>규칙(Rules)</b> 탭을 아래 내용으로 변경하고 <b>게시</b>하세요:` +
+        `<code>rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /{document=**} {\n      allow read, write: if true;\n    }\n  }\n}</code>`
+      );
+    }
+
+    ensureState();
+    document.getElementById("headerSub").textContent = "이번주 식사 인원을 확인합니다";
+    renderSummary();
+    render1();
+  }
+
+  // ── 화면 ──
+  window.show = (id) => {
+    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+  };
+
+  window.renderSummary = () => {
+    const box  = document.getElementById("summaryBox");
+    const cols = Math.min(Math.max(days.length, 1), 6);
+    let g = "";
+    days.forEach(d => {
+      let t = 0, star = false;
+      roleOrder.forEach(r => (names[r]||[]).forEach(n => {
+        if (state[n] && state[n][d[0]]) { t++; if (r === "senior") star = true; }
+      }));
+      g += `<div class="sum-item"><div class="day-label">${d[1]}</div><div class="count">${t}${star?"⭐":""}</div></div>`;
+    });
+    box.innerHTML = `<div class="sum-title">실시간 식수 현황</div><div class="sum-grid" style="grid-template-columns:repeat(${cols},1fr)">${g}</div>`;
+  };
+
+  window.render1 = () => {
+    const el = document.getElementById("s1"); el.innerHTML = "";
+    roleOrder.forEach(r => {
+      const d = document.createElement("div"); d.className = "card";
+      d.innerHTML = `<div class="card-title">${roles[r]}</div><div>›</div>`;
+      d.onclick = () => { curRole = r; render2(); show("s2"); };
+      el.appendChild(d);
+    });
+  };
+
+  window.render2 = () => {
+    const el = document.getElementById("s2");
+    el.innerHTML = `<div class="back-btn" onclick='show("s1")'>‹ 뒤로</div>`;
+    (names[curRole]||[]).forEach(n => {
+      const d = document.createElement("div"); d.className = "card";
+      d.innerHTML = `<div class="card-title">${n}</div><div>›</div>`;
+      d.onclick = () => { curName = n; render3(); show("s3"); };
+      el.appendChild(d);
+    });
+  };
+
+  window.render3 = () => {
+    const el = document.getElementById("s3");
+    el.innerHTML = `<div class="back-btn" onclick='render2(); show("s2")'>‹ 뒤로</div>`;
+    if (!state[curName] || typeof state[curName] !== "object") state[curName] = {};
+    days.forEach(d => {
+      if (state[curName][d[0]] === undefined) state[curName][d[0]] = false;
+      const v = state[curName][d[0]];
+      const row = document.createElement("div"); row.className = "day-row" + (v ? " selected" : "");
+      row.innerHTML = `<div>${d[1]}</div><div class="toggle">${v ? "✓" : ""}</div>`;
+      row.onclick = () => { state[curName][d[0]] = !state[curName][d[0]]; render3(); renderSummary(); saveStateSilent(); };
+      el.appendChild(row);
+    });
+    const btn = document.createElement("button"); btn.className = "confirm-btn";
+    btn.textContent = "저장하기"; btn.onclick = saveState;
+    el.appendChild(btn);
+  };
+
+  // ── 관리자 ──
+  window.onAdminBtnClick = () => {
+    if (isAdmin) {
+      isAdmin = false;
+      document.getElementById("adminToggleBtn").classList.remove("active");
+      document.getElementById("adminBanner").classList.remove("show");
+    } else {
+      pwBuffer = ""; document.getElementById("pwError").textContent = "";
+      updateDots(); document.getElementById("pwModal").classList.add("show");
+    }
+  };
+  window.closePwModal = () => document.getElementById("pwModal").classList.remove("show");
+  window.pwPress = n => {
+    if (pwBuffer.length >= 4) return;
+    pwBuffer += n; updateDots();
+    if (pwBuffer.length === 4) {
+      if (pwBuffer === ADMIN_PW) {
+        isAdmin = true; closePwModal();
+        document.getElementById("adminToggleBtn").classList.add("active");
+        document.getElementById("adminBanner").classList.add("show");
+      } else {
+        document.getElementById("pwError").textContent = "비밀번호가 틀렸습니다.";
+        setTimeout(() => { pwBuffer = ""; updateDots(); document.getElementById("pwError").textContent = ""; }, 800);
+      }
+    }
+  };
+  window.updateDots = () => { for (let i=0;i<4;i++) document.getElementById("dot"+i).classList.toggle("filled", i<pwBuffer.length); };
+  window.pwClear  = () => { pwBuffer = ""; updateDots(); };
+  window.pwDelete = () => { pwBuffer = pwBuffer.slice(0,-1); updateDots(); };
+
+  // ── 리셋 ──
+  window.openResetConfirm = () => document.getElementById("resetModal").classList.add("show");
+  window.closeResetModal  = () => document.getElementById("resetModal").classList.remove("show");
+  window.doReset = async () => {
+    state = {}; ensureState();
+    await saveStateSilent();
+    closeResetModal(); renderSummary(); render1(); show("s1");
+  };
+
+  window.closeModal = () => { document.getElementById("doneModal").classList.remove("show"); show("s1"); };
+
+  // ── 통계 ──
+  window.openStatsModal  = () => { activeTab=0; buildStats(); document.getElementById("statsModal").classList.add("show"); };
+  window.closeStatsModal = () => document.getElementById("statsModal").classList.remove("show");
+  function buildStats() {
+    const tEl = document.getElementById("dayTabs"), pEl = document.getElementById("statsPanels");
+    tEl.innerHTML = ""; pEl.innerHTML = "";
+    days.forEach((d,idx) => {
+      const tab = document.createElement("button");
+      tab.className = "day-tab" + (idx===activeTab?" on":"");
+      tab.textContent = d[1]; tab.onclick = () => { activeTab=idx; buildStats(); };
+      tEl.appendChild(tab);
+      const panel = document.createElement("div");
+      panel.className = "stats-panel" + (idx===activeTab?" on":"");
+      let html="",total=0;
+      roleOrder.forEach(r => {
+        const f = (names[r]||[]).filter(n => state[n] && state[n][d[0]]);
+        if (f.length) { html+=`<p style="margin-bottom:8px;"><b>${roles[r]}</b> (${f.length}명)<br><span style="color:#666;font-size:13px;">${f.join(", ")}</span></p>`; total+=f.length; }
+      });
+      panel.innerHTML = html ? `<p style="font-weight:600;margin-bottom:10px;color:#4a6cf7;">총 ${total}명</p>`+html : `<p style="color:#aaa;">체크된 인원 없음</p>`;
+      pEl.appendChild(panel);
+    });
+  }
+
+  // ══════════════════════════════════════════
+  // ── 명단 관리 ──
+  // ══════════════════════════════════════════
+  window.openManageModal  = () => { buildManage(); document.getElementById("manageModal").classList.add("show"); };
+  window.closeManageModal = () => document.getElementById("manageModal").classList.remove("show");
+
+  function buildManage() {
+    const el = document.getElementById("manageContent");
+    let html = `<h3 style="font-size:14px;margin-bottom:8px;">새 직분 추가</h3>
+      <div class="add-row">
+        <input type="text" id="newRoleLabel" placeholder="직분명 (예: 부목사님)">
+        <button onclick="addRole()">+ 추가</button>
+      </div><hr style="margin-bottom:14px;border-color:#f0f0f0;">`;
+    roleOrder.forEach(rKey => {
+      const rows = (names[rKey]||[]).map((n,i) => `
+        <div class="member-row">
+          <span style="font-size:14px;">${n}</span>
+          <div style="display:flex;gap:6px;">
+            <button class="icon-btn" onclick="startEditMember('${rKey}',${i})">✏️</button>
+            <button class="icon-btn danger" onclick="deleteMember('${rKey}',${i})">✕</button>
+          </div>
+        </div>`).join("");
+      html += `<div class="manage-section">
+        <div class="manage-role-header">
+          <span class="manage-role-title">${roles[rKey]}</span>
+          <div class="manage-role-actions">
+            <button class="icon-btn" onclick="startEditRole('${rKey}')">✏️ 수정</button>
+            <button class="icon-btn danger" onclick="deleteRole('${rKey}')">🗑 삭제</button>
+          </div>
+        </div>
+        <div style="background:#fff;border-radius:10px;border:1px solid #eee;">
+          ${rows}
+          <div class="add-member-row">
+            <div class="inline-input">
+              <input type="text" id="nm_${rKey}" placeholder="이름 추가">
+              <button onclick="addMember('${rKey}')">+</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    });
+    el.innerHTML = html;
+  }
+
+  window.addRole = async () => {
+    const label = (document.getElementById("newRoleLabel").value||"").trim();
+    if (!label) return;
+    const key = "role_"+Date.now();
+    roles[key]=label; roleOrder.push(key); names[key]=[];
+    await saveConfig(); render1(); buildManage();
+  };
+  window.deleteRole = async rKey => {
+    if (!confirm(`"${roles[rKey]}" 직분을 삭제하시겠습니까?`)) return;
+    (names[rKey]||[]).forEach(n => delete state[n]);
+    delete roles[rKey]; delete names[rKey];
+    roleOrder = roleOrder.filter(k=>k!==rKey);
+    await saveConfig(); await saveStateSilent();
+    renderSummary(); render1(); buildManage();
+  };
+  window.addMember = async rKey => {
+    const inp = document.getElementById(`nm_${rKey}`);
+    const n = (inp?inp.value:"").trim();
+    if (!n) return;
+    if ((names[rKey]||[]).includes(n)) { alert("이미 존재하는 이름입니다."); return; }
+    if (!names[rKey]) names[rKey]=[];
+    names[rKey].push(n);
+    state[n]={}; days.forEach(d => state[n][d[0]]=false);
+    await saveConfig(); await saveStateSilent();
+    renderSummary(); render1(); buildManage();
+  };
+  window.deleteMember = async (rKey,idx) => {
+    const n = names[rKey][idx];
+    if (!confirm(`"${n}"을(를) 삭제하시겠습니까?`)) return;
+    names[rKey].splice(idx,1); delete state[n];
+    await saveConfig(); await saveStateSilent();
+    renderSummary(); render1(); buildManage();
+  };
+  window.startEditRole   = rKey    => { editTarget={type:"role",roleKey:rKey};    _openEdit(`직분명 수정: ${roles[rKey]}`,      roles[rKey]); };
+  window.startEditMember = (rKey,i)=> { editTarget={type:"member",roleKey:rKey,idx:i}; _openEdit(`이름 수정: ${names[rKey][i]}`, names[rKey][i]); };
+
+  // ══════════════════════════════════════════
+  // ── 요일 관리 ──
+  // ══════════════════════════════════════════
+  window.openDaysModal  = () => { buildDays(); document.getElementById("daysModal").classList.add("show"); };
+  window.closeDaysModal = () => document.getElementById("daysModal").classList.remove("show");
+
+  function buildDays() {
+    const el = document.getElementById("daysContent");
+    let html = `<p style="font-size:12px;color:#aaa;margin-bottom:10px;">요일 키(영문)는 고유해야 합니다.</p>
+      <h3 style="font-size:14px;margin-bottom:8px;">새 요일 추가</h3>
+      <div class="add-row" style="flex-wrap:wrap;gap:6px;">
+        <input type="text" id="newDayKey"   placeholder="키 (예: mon)"  style="min-width:90px;flex:1;">
+        <input type="text" id="newDayLabel" placeholder="이름 (예: 월요일)" style="min-width:110px;flex:2;">
+        <button onclick="addDay()">+ 추가</button>
+      </div><hr style="margin:12px 0;border-color:#f0f0f0;">`;
+    days.forEach((d,idx) => {
+      html += `<div class="day-manage-row">
+        <div>
+          <span style="font-size:14px;font-weight:500;">${d[1]}</span>
+          <span style="font-size:11px;color:#aaa;margin-left:6px;">[${d[0]}]</span>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="icon-btn" onclick="startEditDay(${idx})">✏️</button>
+          <button class="icon-btn danger" onclick="deleteDay(${idx})">🗑</button>
+        </div>
+      </div>`;
+    });
+    el.innerHTML = html;
+  }
+
+  window.addDay = async () => {
+    const key   = (document.getElementById("newDayKey").value||"").trim().toLowerCase().replace(/\s/g,"");
+    const label = (document.getElementById("newDayLabel").value||"").trim();
+    if (!key||!label) { alert("키와 이름을 모두 입력해주세요."); return; }
+    if (days.some(d=>d[0]===key)) { alert("이미 존재하는 키입니다."); return; }
+    days.push([key,label]);
+    roleOrder.forEach(r=>(names[r]||[]).forEach(n=>{ if(state[n]) state[n][key]=false; }));
+    await saveConfig(); await saveStateSilent();
+    renderSummary(); buildDays();
+  };
+  window.deleteDay = async idx => {
+    const [key,label]=days[idx];
+    if (!confirm(`"${label}" 요일을 삭제하시겠습니까?\n해당 요일의 체크 데이터도 삭제됩니다.`)) return;
+    days.splice(idx,1);
+    Object.values(state).forEach(s=>{ if(s&&typeof s==="object") delete s[key]; });
+    await saveConfig(); await saveStateSilent();
+    renderSummary(); buildDays();
+  };
+  window.startEditDay = idx => { editTarget={type:"day",idx}; _openEdit(`요일 이름 수정: ${days[idx][1]}`, days[idx][1]); };
+
+  // ── 수정 공통 ──
+  function _openEdit(title, val) {
+    document.getElementById("editModalTitle").textContent = title;
+    document.getElementById("editInput").value = val;
+    document.getElementById("editModal").classList.add("show");
+  }
+  window.closeEditModal = () => { document.getElementById("editModal").classList.remove("show"); editTarget=null; };
+  window.confirmEdit = async () => {
+    const val = (document.getElementById("editInput").value||"").trim();
+    if (!val||!editTarget) return;
+    if (editTarget.type==="role") {
+      roles[editTarget.roleKey] = val;
+    } else if (editTarget.type==="member") {
+      const old = names[editTarget.roleKey][editTarget.idx];
+      names[editTarget.roleKey][editTarget.idx] = val;
+      if (state[old]!==undefined) { state[val]=state[old]; delete state[old]; }
+      if (curName===old) curName=val;
+    } else if (editTarget.type==="day") {
+      days[editTarget.idx][1] = val;
+    }
+    closeEditModal();
+    await saveConfig(); await saveStateSilent();
+    renderSummary(); render1();
+    if (document.getElementById("manageModal").classList.contains("show")) buildManage();
+    if (document.getElementById("daysModal").classList.contains("show")) buildDays();
+  };
+
+  document.addEventListener("keydown", e => {
+    if (e.key==="Enter" && document.getElementById("editModal").classList.contains("show")) confirmEdit();
+  });
+
+  loadFromServer();
+</script>
+</body>
+</html>
